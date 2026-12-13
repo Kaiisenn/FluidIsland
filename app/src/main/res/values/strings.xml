@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Fluid Island</string>
+    <string name="accessibility_description">Fluid Island memakai layanan aksesibilitas hanya untuk mengetahui aplikasi yang sedang terbuka, status layar kunci/buka kunci, dan mode layar penuh agar island bisa tampil atau bersembunyi dengan tepat. Tidak ada teks layar yang dibaca atau disimpan.</string>
+    <string name="fgs_channel_name">Fluid Island aktif</string>
+    <string name="fgs_title">Fluid Island berjalan</string>
+    <string name="fgs_text">Ketuk untuk membuka pengaturan</string>
+</resources>
