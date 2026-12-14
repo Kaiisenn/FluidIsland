@@ -378,7 +378,9 @@ fun IslandRoot(
                                     val cc = controller.current.value
                                     val multi = controller.activities.value.size > 1
                                     if (horizontal) {
-                                        if (!dismissMode && abs(totalX) > 10.dp.toPx() && st == IslandState.COMPACT_IDLE && !multi) {
+                                        if (!dismissMode && abs(totalX) > 10.dp.toPx() && st == IslandState.COMPACT_IDLE &&
+                                            (!multi || cc?.kind == ActivityKind.NOTIFICATION)
+                                        ) {
                                             dismissMode = true
                                             controller.beginDismiss()
                                         }
@@ -416,7 +418,7 @@ fun IslandRoot(
                                             val sign = (if (abs(totalX) > thr) totalX else vx).sgn()
                                             val compact = st == IslandState.COMPACT_IDLE || st == IslandState.ACTION_DISMISSAL
                                             when {
-                                                go && compact && (dismissMode || !multi) -> {
+                                                go && compact && (dismissMode || !multi || cc.kind == ActivityKind.NOTIFICATION) -> {
                                                     dragX.animateTo(sign * screenPx, tween(190))
                                                     controller.dismiss(cc.id)
                                                     dragX.snapTo(0f)

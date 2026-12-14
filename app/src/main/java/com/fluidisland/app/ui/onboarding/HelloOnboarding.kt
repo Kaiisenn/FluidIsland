@@ -235,9 +235,9 @@ private class PermCard(val id: PermId, val icon: ImageVector, val title: String,
 
 private fun cards(): List<PermCard> {
     val list = ArrayList<PermCard>()
-    list.add(PermCard(PermId.OVERLAY, Icons.Rounded.Layers, "Tampil di atas aplikasi lain", "Island digambar sebagai overlay di atas layar (SYSTEM_ALERT_WINDOW).", Level.REQUIRED))
+    list.add(PermCard(PermId.ACCESSIBILITY, Icons.Rounded.Accessibility, "Layanan aksesibilitas", "Menggambar island DI ATAS status bar & layar kunci sehingga bisa disentuh, tahu aplikasi yang terbuka (auto-hide game/video), dan membuka panel notifikasi. Tidak membaca isi layar.", Level.REQUIRED))
     list.add(PermCard(PermId.NOTIFICATION_ACCESS, Icons.Rounded.Notifications, "Akses notifikasi", "Membaca notifikasi, panggilan, navigasi, timer dan sesi musik (lirik sinkron).", Level.REQUIRED))
-    list.add(PermCard(PermId.ACCESSIBILITY, Icons.Rounded.Accessibility, "Layanan aksesibilitas", "Tahu aplikasi yang terbuka (auto-hide di game/video) dan membuka panel notifikasi. Tidak membaca isi layar.", Level.REQUIRED))
+    list.add(PermCard(PermId.OVERLAY, Icons.Rounded.Layers, "Tampil di atas aplikasi lain", "Cadangan bila layanan aksesibilitas mati (island jadi overlay biasa dan tidak bisa disentuh di area status bar).", Level.OPTIONAL))
     if (Build.VERSION.SDK_INT >= 33) {
         list.add(PermCard(PermId.POST_NOTIFICATIONS, Icons.Rounded.NotificationsActive, "Kirim notifikasi", "Notifikasi kecil \"Fluid Island berjalan\" supaya sistem tidak mematikan layanan.", Level.REQUIRED))
     }

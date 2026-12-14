@@ -121,9 +121,9 @@ fun DiagnosticsPage(settings: IslandSettings) {
 private class PermInfo(val id: PermId, val title: String, val desc: String, val level: Int) // 0 required, 1 recommended, 2 optional
 
 private val permInfos = listOf(
-    PermInfo(PermId.OVERLAY, "Display Over Other Apps", "Menggambar island di atas aplikasi lain.", 0),
+    PermInfo(PermId.ACCESSIBILITY, "Accessibility Service", "Menggambar island di atas status bar & layar kunci (bisa disentuh), mendeteksi aplikasi di depan, membuka panel notifikasi.", 0),
     PermInfo(PermId.NOTIFICATION_ACCESS, "Notification Access", "Membaca notifikasi, panggilan, dan sesi musik.", 0),
-    PermInfo(PermId.ACCESSIBILITY, "Accessibility Service", "Mendeteksi aplikasi di depan, layar kunci, dan membuka panel notifikasi.", 1),
+    PermInfo(PermId.OVERLAY, "Display Over Other Apps", "Cadangan bila aksesibilitas mati: island jadi overlay biasa (tidak bisa disentuh di area status bar).", 2),
     PermInfo(PermId.POST_NOTIFICATIONS, "Post Notifications", "Notifikasi layanan latar (Android 13+).", 1),
     PermInfo(PermId.BLUETOOTH, "Bluetooth Connect", "Popup earbuds / TWS saat terhubung.", 1),
     PermInfo(PermId.BATTERY, "Ignore Battery Optimizations", "Agar island tidak dimatikan sistem di latar.", 1),

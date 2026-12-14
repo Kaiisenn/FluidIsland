@@ -67,9 +67,23 @@ object Permissions {
         PermId.SHIZUKU -> shizuku()
     }
 
-    /** Required ones gate the island; Shizuku + battery are recommended only. */
+    /**
+     * Required ones gate the island. The island is drawn as an accessibility overlay (above the status bar, and it
+     * receives touches there), so the accessibility service is essential; "display over other apps" is only a
+     * fallback and Shizuku + battery are recommended extras.
+     */
     fun essentialMissing(ctx: Context): List<PermId> =
-        listOf(PermId.OVERLAY, PermId.NOTIFICATION_ACCESS).filter { !granted(ctx, it) }
+        listOf(PermId.NOTIFICATION_ACCESS, PermId.ACCESSIBILITY).filter { !granted(ctx, it) }
+
+    fun label(id: PermId): String = when (id) {
+        PermId.OVERLAY -> "Tampil di atas aplikasi lain"
+        PermId.NOTIFICATION_ACCESS -> "Akses notifikasi"
+        PermId.ACCESSIBILITY -> "Layanan aksesibilitas"
+        PermId.POST_NOTIFICATIONS -> "Kirim notifikasi"
+        PermId.BLUETOOTH -> "Bluetooth"
+        PermId.BATTERY -> "Optimasi baterai"
+        PermId.SHIZUKU -> "Shizuku"
+    }
 
     // ---- intents ----
     fun overlayIntent(ctx: Context) =

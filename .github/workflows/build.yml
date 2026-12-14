@@ -20,6 +20,7 @@ jobs:
           distribution: temurin
           java-version: 17
 
+      # The ubuntu runner already ships the Android SDK; just accept licenses and make sure API 35 is there.
       - name: Android SDK packages
         run: |
           SDKM=$(ls $ANDROID_HOME/cmdline-tools/*/bin/sdkmanager | head -n1)

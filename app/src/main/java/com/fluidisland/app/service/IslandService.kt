@@ -91,7 +91,8 @@ class IslandService : LifecycleService(), SavedStateRegistryOwner, ViewModelStor
 
         fun start(ctx: Context) {
             if (!SettingsRepository.current.masterEnabled) return
-            if (!Settings.canDrawOverlays(ctx)) return
+            // the island is hosted by the accessibility service (preferred) or, as a fallback, an app overlay
+            if (!IslandEngine.accessibilityConnected.value && !Settings.canDrawOverlays(ctx)) return
             try {
                 ContextCompat.startForegroundService(ctx, Intent(ctx, IslandService::class.java))
             } catch (e: Exception) {
@@ -114,7 +115,11 @@ class IslandService : LifecycleService(), SavedStateRegistryOwner, ViewModelStor
     override val viewModelStore: ViewModelStore = ViewModelStore()
 
     // ---- window ----
-    private lateinit var wm: WindowManager
+    private lateinit var wm: WindowManager          // app-overlay fallback
+    private var hostWm: WindowManager? = null       // the window manager the island is currently attached to
+    private var hostIsA11y = false
+    private var attachEpoch = 0
+    private val kick = MutableStateFlow(0)
     private lateinit var dm: DisplayManager
     private var composeView: ComposeView? = null
     private var lp: WindowManager.LayoutParams? = null
@@ -173,13 +178,9 @@ class IslandService : LifecycleService(), SavedStateRegistryOwner, ViewModelStor
         dm = getSystemService(Context.DISPLAY_SERVICE) as DisplayManager
 
         startInForeground()
-        if (!Settings.canDrawOverlays(this)) {
-            stopSelf()
-            return
-        }
         IslandEngine.setServiceRunning(true)
         refreshEnv()
-        createOverlay()
+        attachOverlay()
         try {
             dm.registerDisplayListener(displayListener, Handler(Looper.getMainLooper()))
         } catch (e: Exception) {
@@ -197,12 +198,7 @@ class IslandService : LifecycleService(), SavedStateRegistryOwner, ViewModelStor
     override fun onDestroy() {
         stopMonitors()
         ShizukuStatusBarController.restoreNow()
-        try {
-            composeView?.let { wm.removeView(it) }
-        } catch (e: Exception) {
-            // already removed
-        }
-        composeView = null
+        detachOverlay()
         try {
             dm.unregisterDisplayListener(displayListener)
         } catch (e: Exception) {
@@ -254,7 +250,18 @@ class IslandService : LifecycleService(), SavedStateRegistryOwner, ViewModelStor
 
     // ------------------------------------------------------------------ overlay window
 
-    private fun createOverlay() {
+    /**
+     * Attaches the ComposeView. Preferred host: the accessibility service (TYPE_ACCESSIBILITY_OVERLAY: above the
+     * status bar and lock screen, and it really receives touches up there). Fallback: a plain app overlay when
+     * only "display over other apps" is granted. With neither, nothing is shown until one of them appears.
+     */
+    private fun attachOverlay() {
+        detachOverlay()
+        val a11y = IslandAccessibilityService.instance
+        val useA11y = a11y != null
+        if (!useA11y && !Settings.canDrawOverlays(this)) return
+        val manager: WindowManager = if (useA11y) a11y!!.overlayWindowManager else wm
+
         val v = ComposeView(this)
         v.setViewTreeLifecycleOwner(this)
         v.setViewTreeViewModelStoreOwner(this)
@@ -263,7 +270,7 @@ class IslandService : LifecycleService(), SavedStateRegistryOwner, ViewModelStor
 
         val params = WindowManager.LayoutParams(
             1, 1,
-            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+            if (useA11y) WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY else WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
                 WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
                 WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
@@ -281,15 +288,37 @@ class IslandService : LifecycleService(), SavedStateRegistryOwner, ViewModelStor
         } else if (Build.VERSION.SDK_INT >= 28) {
             params.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
         }
+        try {
+            manager.addView(v, params)
+        } catch (e: Exception) {
+            return
+        }
         lp = params
         composeView = v
-        try {
-            wm.addView(v, params)
-        } catch (e: Exception) {
-            composeView = null
-            lp = null
-            stopSelf()
+        hostWm = manager
+        hostIsA11y = useA11y
+        attachEpoch++
+        kick.value = kick.value + 1
+    }
+
+    private fun detachOverlay() {
+        val v = composeView
+        if (v != null) {
+            try {
+                hostWm?.removeView(v)
+            } catch (e: Exception) {
+                // window already gone (accessibility service died, or shutting down)
+            }
         }
+        composeView = null
+        lp = null
+        hostWm = null
+    }
+
+    /** Accessibility service connected / disconnected: move the island to the best available window host. */
+    fun onHostChanged() {
+        val wantA11y = IslandAccessibilityService.instance != null
+        if (composeView == null || hostIsA11y != wantA11y) attachOverlay()
     }
 
     @Composable
@@ -382,11 +411,16 @@ class IslandService : LifecycleService(), SavedStateRegistryOwner, ViewModelStor
                 controller.lyricsOpen.map { },
                 SettingsRepository.flow.map { },
                 env.map { },
-                autoHidden.map { }
+                autoHidden.map { },
+                kick.map { }
             )
-            triggers.merge().collectLatest {
-                applySpec(computeSpec())
-            }
+            // Only a REAL geometry change may restart the window update: frequent unrelated emissions (network
+            // speed, media position) used to cancel the pending shrink again and again, leaving a big transparent
+            // window that swallowed touches and left the island looking stuck.
+            triggers.merge()
+                .map { computeSpec() to attachEpoch }
+                .distinctUntilChanged()
+                .collectLatest { (spec, _) -> applySpec(spec) }
         }
 
         // Shizuku: status bar icons step aside while the island is wider than the cut-out
@@ -476,7 +510,7 @@ class IslandService : LifecycleService(), SavedStateRegistryOwner, ViewModelStor
         var blur = 0
         if (Build.VERSION.SDK_INT >= 31 && s.realBlur && st != IslandState.COMPACT_IDLE &&
             (s.style == IslandStyle.LIQUID_GLASS || s.style == IslandStyle.FROSTED) &&
-            wm.isCrossWindowBlurEnabled
+            hostWm?.isCrossWindowBlurEnabled == true
         ) {
             blur = (s.blurRadiusDp * d).roundToInt()
         }
@@ -530,7 +564,7 @@ class IslandService : LifecycleService(), SavedStateRegistryOwner, ViewModelStor
         lastAnchorY = spec.anchorY
         if (unchanged) return
         try {
-            wm.updateViewLayout(v, p)
+            hostWm?.updateViewLayout(v, p)
         } catch (e: Exception) {
             // view detached while shutting down
         }

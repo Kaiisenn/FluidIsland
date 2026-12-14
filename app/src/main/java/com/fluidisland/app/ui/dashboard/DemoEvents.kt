@@ -64,7 +64,7 @@ object DemoEvents {
 
     private const val MEDIA_ID = "demo:media"
     private const val MEDIA_DURATION_MS = 184_000L
-    private const val MEDIA_LIFETIME_MS = 120_000L
+    private const val MEDIA_LIFETIME_MS = 30_000L
 
     private fun now(): Long = SystemClock.elapsedRealtime()
 
@@ -157,7 +157,7 @@ object DemoEvents {
                     timerBaseMs = t,
                     expansion = IslandState.COMPACT_EXPANDED,
                     holdMs = 4000L,
-                    expiresAtMs = t + 60_000L,
+                    expiresAtMs = t + 25_000L,
                     demo = true,
                     actions = listOf(ActivityAction("Akhiri", 2, "call_end") { c.remove(id) })
                 ),
@@ -328,12 +328,12 @@ object DemoEvents {
                 title = "Timer masak",
                 glyph = "timer",
                 accent = AMBER,
-                timerBaseMs = t + 90_000L,
+                timerBaseMs = t + 20_000L,
                 timerCountDown = true,
                 announce = announce,
                 expansion = IslandState.COMPACT_EXPANDED,
                 holdMs = 4500L,
-                expiresAtMs = t + 91_000L,
+                expiresAtMs = t + 21_000L,
                 demo = true,
                 actions = listOf(ActivityAction("Stop", 2, "close") { c.remove(id) })
             ),
@@ -421,7 +421,7 @@ object DemoEvents {
                 announce = false,
                 expansion = IslandState.COMPACT_EXPANDED,
                 holdMs = 6000L,
-                expiresAtMs = t + 90_000L,
+                expiresAtMs = t + 25_000L,
                 demo = true
             ),
             force = true
@@ -490,7 +490,7 @@ object DemoEvents {
                 flag = true,
                 announce = announce,
                 expansion = IslandState.FULL_INTERACTIVE_EXPANSION,
-                holdMs = 25_000L,
+                holdMs = 18_000L,
                 expiresAtMs = t + MEDIA_LIFETIME_MS,
                 demo = true
             ),

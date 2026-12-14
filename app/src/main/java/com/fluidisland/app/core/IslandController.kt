@@ -42,6 +42,8 @@ class IslandController(
     var notificationCanceller: ((String) -> Unit)? = null
 
     private var collapseJob: Job? = null
+    private var expandDeadline = 0L   // watchdog: nothing auto-opened may stay open past this
+    private var dismissAt = 0L        // watchdog: the "swipe to dismiss" hint may not outlive a lost gesture
     private val expiryJobs = HashMap<String, Job>()
     private var pendingCancel: Job? = null
     private var undoActivity: IslandActivity? = null
@@ -126,6 +128,8 @@ class IslandController(
             _state.value = target
             haptic(HapticKind.SOFT)
         }
+        expandDeadline = if (target == IslandState.COMPACT_IDLE) 0L
+        else SystemClock.elapsedRealtime() + (if (holdMs > 0) holdMs else 8_000L) + 2_000L
         collapseJob?.cancel()
         if (target != IslandState.COMPACT_IDLE && holdMs > 0) {
             collapseJob = scope.launch {
@@ -144,6 +148,8 @@ class IslandController(
         userOpened = true
         _state.value = to
         haptic(HapticKind.SOFT)
+        expandDeadline = if (to == IslandState.COMPACT_IDLE || keepsOpen(cur.kind)) 0L
+        else SystemClock.elapsedRealtime() + 15_000L + 2_000L
         collapseJob?.cancel()
         if (to != IslandState.COMPACT_IDLE && !keepsOpen(cur.kind)) {
             collapseJob = scope.launch {
@@ -179,6 +185,7 @@ class IslandController(
     private fun collapseNow() {
         collapseJob?.cancel()
         userOpened = false
+        expandDeadline = 0L
         _lyricsOpen.value = false
         if (_state.value != IslandState.COMPACT_IDLE) _state.value = IslandState.COMPACT_IDLE
     }
@@ -188,7 +195,10 @@ class IslandController(
     }
 
     fun beginDismiss() {
-        if (_state.value == IslandState.COMPACT_IDLE) _state.value = IslandState.ACTION_DISMISSAL
+        if (_state.value == IslandState.COMPACT_IDLE) {
+            dismissAt = SystemClock.elapsedRealtime()
+            _state.value = IslandState.ACTION_DISMISSAL
+        }
     }
 
     fun cancelDismiss() {
@@ -258,6 +268,35 @@ class IslandController(
         undoActivity = null
         post(a.copy(announce = false), force = true)
         haptic(HapticKind.SOFT)
+    }
+
+    // ---------------- watchdog ----------------
+
+    /**
+     * Safety net that does not depend on any single timer job surviving: expired activities are purged, an
+     * auto-opened card that outlived its hold time is closed, and a lost swipe gesture cannot leave the
+     * "Swipe to Dismiss" hint on screen. (Cheap: one pass over a handful of items per second.)
+     */
+    private fun sweep() {
+        val now = SystemClock.elapsedRealtime()
+        for (a in _activities.value) {
+            if (a.expiresAtMs in 1L..now) remove(a.id)
+        }
+        val st = _state.value
+        if (st == IslandState.ACTION_DISMISSAL && now - dismissAt > 3_000L) {
+            cancelDismiss()
+        } else if (st != IslandState.COMPACT_IDLE && st != IslandState.ACTION_DISMISSAL) {
+            if (_activities.value.isEmpty() || (expandDeadline in 1L..now)) collapseNow()
+        }
+    }
+
+    init {
+        scope.launch {
+            while (true) {
+                delay(1_000L)
+                sweep()
+            }
+        }
     }
 
     companion object {

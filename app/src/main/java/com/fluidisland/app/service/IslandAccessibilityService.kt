@@ -1,21 +1,36 @@
 package com.fluidisland.app.service
 
 import android.accessibilityservice.AccessibilityService
+import android.content.Context
 import android.content.Intent
+import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
 import com.fluidisland.app.core.IslandEngine
 
 /**
- * Gives the island three things the notification listener cannot: which app is in the foreground (smart auto-hide in
- * games / video), a way to pull down the system shade, and a second heartbeat for the diagnostics page.
+ * The island's window host. Accessibility overlay windows (TYPE_ACCESSIBILITY_OVERLAY) sit ABOVE the status bar and
+ * the lock screen and, unlike a normal app overlay, they actually receive touches in the status-bar area, which is
+ * where the island lives. It also reports the foreground app (smart auto-hide in games / video) and can pull down
+ * the system shade.
  */
 class IslandAccessibilityService : AccessibilityService() {
 
+    companion object {
+        @Volatile var instance: IslandAccessibilityService? = null
+            private set
+    }
+
+    /** Window manager that is allowed to add TYPE_ACCESSIBILITY_OVERLAY windows. */
+    val overlayWindowManager: WindowManager
+        get() = getSystemService(Context.WINDOW_SERVICE) as WindowManager
+
     override fun onServiceConnected() {
         super.onServiceConnected()
+        instance = this
         IslandEngine.setAccessibilityConnected(true)
         IslandEngine.openShade = { performGlobalAction(GLOBAL_ACTION_NOTIFICATIONS) }
         IslandService.start(this)
+        IslandService.instance?.onHostChanged()
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
@@ -34,14 +49,20 @@ class IslandAccessibilityService : AccessibilityService() {
     }
 
     override fun onUnbind(intent: Intent?): Boolean {
-        IslandEngine.setAccessibilityConnected(false)
-        IslandEngine.openShade = null
+        release()
         return super.onUnbind(intent)
     }
 
     override fun onDestroy() {
+        release()
+        super.onDestroy()
+    }
+
+    private fun release() {
+        if (instance === this) instance = null
         IslandEngine.setAccessibilityConnected(false)
         IslandEngine.openShade = null
-        super.onDestroy()
+        // the overlay window dies with this service; let the host re-attach elsewhere (or wait)
+        IslandService.instance?.onHostChanged()
     }
 }

@@ -37,7 +37,6 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import com.fluidisland.app.core.IslandController
 import com.fluidisland.app.core.IslandEngine
 import com.fluidisland.app.core.IslandSettings
-import com.fluidisland.app.core.PermId
 import com.fluidisland.app.core.Permissions
 import com.fluidisland.app.core.perfProfile
 import com.fluidisland.app.service.IslandService
@@ -113,7 +112,7 @@ fun HomePage(preview: IslandController, settings: IslandSettings) {
             GlassCard {
                 Text("Izin belum lengkap", color = FluidColors.AlertAmber, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                 Text(
-                    missing.joinToString(" · ") { if (it == PermId.OVERLAY) "Tampil di atas aplikasi lain" else "Akses notifikasi" },
+                    missing.joinToString(" · ") { Permissions.label(it) },
                     color = Color.White.copy(alpha = 0.7f),
                     fontSize = 13.sp,
                     modifier = Modifier.padding(top = 4.dp, bottom = 10.dp)
